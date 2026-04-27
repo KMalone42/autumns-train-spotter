@@ -1,0 +1,22 @@
+.hero {
+  height: 70vh;
+  background-image: url("/static/images/train-bg.jpg");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero h1 {
+  color: white;
+  font-size: 4rem;
+}
+
+.content {
+  min-height: 100vh;
+  padding: 3rem;
+  background: white;
+}

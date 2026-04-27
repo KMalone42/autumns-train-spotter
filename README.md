@@ -10,11 +10,27 @@ Feat: Clipping Trains:
 >before the train appears and frame and 5 seconds after the train disappears 
 >from frame.
 
-Layout:
-Tabs
-1. Live
-2. Saved Clips (Sorted by Date.)
-3. Backup.
+Feat: UX:
+>Tabs Layout:
+    >1. Live
+    >2. Saved Clips 
+
+Feat: Saved Clips:
+>1. Sort by Date
+>2. Delete Saved Clips
+>3. Low storage Detection
+https://docs.opencv.org/4.x/d8/dfe/classcv_1_1VideoCapture.html
+https://docs.opencv.org/4.x/dd/d9e/classcv_1_1VideoWriter.html
+On Linux FFMPEG is used to write videos;
+On Windows FFMPEG or MSWF or DSHOW is used;
+On MacOSX AVFoundation is used.
+
+Feat: YOLO Box Viewer:
+>Toggle: Clips shouldn't always include the yolo boxes
+
+Feat: Paralax Scrolling:
+>This website should be beautiful just like her :3
+>Paralax scrolling is a way to make beautiful websites.
 
 ## Startup: 
 mkdir autumns-train-spotter
@@ -23,6 +39,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install flask
 pip install opencv-python
+pip install ultralytics
 touch app.py
 
 ### write a minimal app to app.py
@@ -51,3 +68,25 @@ goto: https://github.com/github/gitignore/blob/main/Python.gitignore
 ctrl-c, ctrl-v
 git add .gitignore README.md app.py requirements.txt
 git commit -m "initial commit"
+
+## About Flask
+https://python-adv-web-apps.readthedocs.io/en/latest/flask3.html?utm_source=chatgpt.com
+```
+my-flask-app
+   ├── static/
+   │   └── css/
+   │       └── main.css
+   ├── templates/
+   │   ├── index.html
+   │   └── student.html
+   ├── data.py
+   └── students.py
+```
+
+Dealing with stream vs video
+videos can live in static/
+@app.route will handle the stream. so we need to figure out how to do opencv-python -> @app.route
+
+
+
+
