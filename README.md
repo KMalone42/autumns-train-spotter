@@ -1,4 +1,5 @@
 # Pythonic Camera Streaming
+🍂
 
 > Using YOLO (You Only Look Once) to detect trains
 
@@ -42,3 +43,11 @@ export FLASK_APP=app.py
 flask run
 http://127.0.0.1:5000
 pip freeze > requirements.txt
+
+## Git setup
+git init
+touch .gitignore
+goto: https://github.com/github/gitignore/blob/main/Python.gitignore
+ctrl-c, ctrl-v
+git add .gitignore README.md app.py requirements.txt
+git commit -m "initial commit"
