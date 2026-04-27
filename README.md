@@ -90,3 +90,13 @@ videos can live in static/
 
 
 
+## Nix instructions
+```bash
+cd ~/Development/autumns-train-spotter
+nix-shell
+rm -rf venv
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
+```
