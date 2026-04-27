@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Autumn's Train Spotter{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  </head>
+  <body>
+    <div class="hero">
+      <h1>Autumn's Train Spotter</h1>
+    </div>
+
+    <nav class="tabs">
+      <a class="tab {% if active_tab == 'live' %}active{% endif %}" href="{{ url_for('home') }}">Live</a>
+      <a class="tab {% if active_tab == 'clips' %}active{% endif %}" href="{{ url_for('clips') }}">Saved Clips</a>
+    </nav>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

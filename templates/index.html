@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set active_tab = 'live' %}
+
+{% block title %}Live - Autumn's Train Spotter{% endblock %}
+
+{% block content %}
+  <h2>Live</h2>
+  <div class="live">
+    <img class="live-feed" src="{{ url_for('video_feed') }}" alt="Live camera feed" />
+  </div>
+{% endblock %}

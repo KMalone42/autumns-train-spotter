@@ -1,77 +1,101 @@
-from flask import Flask, Response, render_template_string
+from __future__ import annotations
+
+from pathlib import Path
+from shutil import disk_usage
+
 import cv2
+from flask import Flask, Response, abort, redirect, render_template, send_from_directory, url_for
 
 app = Flask(__name__)
 
-cap = cv2.VideoCapture(0) # 0 = default camera
-#cap.set(3, 640)
-#cap.set(4, 480)
+CLIPS_DIR = Path("clips")
+CLIPS_DIR.mkdir(exist_ok=True)
+
+
+def _open_capture() -> cv2.VideoCapture:
+    cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        raise RuntimeError("Could not open camera (index 0)")
+    return cap
+
 
 def generate_frames():
-    while True:
-        ret, img = cap.read()
-        if not ret:
-            break
+    cap = _open_capture()
+    try:
+        while True:
+            ret, img = cap.read()
+            if not ret:
+                break
 
-        ret, buffer = cv2.imencode(".jpg", img)
-        if not ret:
-            continue
+            ok, buffer = cv2.imencode(".jpg", img)
+            if not ok:
+                continue
 
-        frame = buffer.tobytes()
-
-        yield (
-            b"--frame\r\n"
-            b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
-        )
-
-def startCamStream() :
-    while True:
-        ret, img= cap.read()
-        cv2.imshow('Webcam', img)
-
-        if cv2.waitKey(1) == ord('q'):
-            break
-
-def endCamStream():
-    cap.release()
-    cv2.destroyAllWindows()
-
-# Feat: Saved Clips:
-from datetime import datetime as dt
-import os
-from pathlib import Path
-
-def save_video():
-    new_trainclip = "trainclip-" + dt.today().strftime("%Y%m%d_%H%M%S")
-    print(new_trainclip)
+            frame = buffer.tobytes()
+            yield (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
+            )
+    finally:
+        cap.release()
 
 
-# We need to build a list that is sorted by the datetime of video creation
-# We actually need 2 app.route'
-# One for 
-
-# -----------------------------------------------------------------------------
 @app.route("/")
 def home():
-    return """
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Autumn\'s Train Spotter</title>
-        </head>
-        <body>
-            <h1>Webcam Feed</h1>
-            <img src="{{ url_for('video_feed') }}" width="640" height="480">
-        </body>
-        </html>
-    """
+    return render_template("index.html")
+
 
 @app.route("/video_feed")
-    def video_feed():
-        return Response(
+def video_feed():
+    return Response(
         generate_frames(),
-        mimetype='multipart/x-mixed-replace; boundary=frame')
+        mimetype="multipart/x-mixed-replace; boundary=frame",
+    )
+
+
+@app.route("/clips")
+def clips():
+    clips_list = sorted(
+        (p for p in CLIPS_DIR.glob("*.mp4")),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+
+    usage = disk_usage(CLIPS_DIR)
+    free_gb = usage.free / (1024**3)
+    total_gb = usage.total / (1024**3)
+    used_pct = (usage.used / usage.total) * 100 if usage.total else 0
+
+    low_storage = free_gb < 2.0
+
+    return render_template(
+        "clips.html",
+        clips=clips_list,
+        free_gb=free_gb,
+        total_gb=total_gb,
+        used_pct=used_pct,
+        low_storage=low_storage,
+    )
+
+
+@app.post("/clips/<path:filename>/delete")
+def delete_clip(filename: str):
+    target = (CLIPS_DIR / filename).resolve()
+    if target.parent != CLIPS_DIR.resolve():
+        abort(400)
+    if target.exists():
+        target.unlink()
+    return redirect(url_for("clips"))
+
+
+@app.route("/clips/<path:filename>")
+def get_clip(filename: str):
+    target = (CLIPS_DIR / filename).resolve()
+    if target.parent != CLIPS_DIR.resolve():
+        abort(400)
+    if not target.exists():
+        abort(404)
+    return send_from_directory(CLIPS_DIR, filename, as_attachment=False)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,12 @@
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  color: #111;
+}
+
 .hero {
-  height: 70vh;
-  background-image: url("/static/images/train-bg.jpg");
+  height: 40vh;
+  background: linear-gradient(120deg, #2c3e50, #4b6584);
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -11,12 +17,61 @@
 }
 
 .hero h1 {
+  margin: 0;
   color: white;
-  font-size: 4rem;
+  font-size: 3rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #111;
+}
+
+.tab {
+  color: #ddd;
+  text-decoration: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+}
+
+.tab.active {
+  background: #fff;
+  color: #111;
 }
 
 .content {
-  min-height: 100vh;
-  padding: 3rem;
+  min-height: 60vh;
+  padding: 2rem;
   background: white;
+}
+
+.live-feed {
+  width: 100%;
+  max-width: 960px;
+  border-radius: 12px;
+  border: 1px solid #eee;
+}
+
+.clips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.clip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #eee;
+  border-radius: 12px;
+}
+
+.clip form {
+  margin: 0;
 }

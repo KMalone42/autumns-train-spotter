@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% set active_tab = 'clips' %}
+
+{% block title %}Saved Clips - Autumn's Train Spotter{% endblock %}
+
+{% block content %}
+  <h2>Saved Clips</h2>
+
+  <p>
+    Storage: {{ "%.1f"|format(total_gb) }} GB total,
+    {{ "%.1f"|format(free_gb) }} GB free
+    ({{ "%.0f"|format(used_pct) }}% used)
+    {% if low_storage %}
+      <strong>— Low storage</strong>
+    {% endif %}
+  </p>
+
+  {% if clips|length == 0 %}
+    <p>No clips yet. (YOLO-triggered clipping is not implemented.)</p>
+  {% else %}
+    <ul class="clips">
+      {% for clip in clips %}
+        <li class="clip">
+          <a href="{{ url_for('get_clip', filename=clip.name) }}">{{ clip.name }}</a>
+          <form method="post" action="{{ url_for('delete_clip', filename=clip.name) }}">
+            <button type="submit">Delete</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}
