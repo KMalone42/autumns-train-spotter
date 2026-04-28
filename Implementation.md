@@ -27,7 +27,11 @@ This document tracks planned features from `README.md` and how far the repo curr
   - Planned: ability to include/exclude YOLO boxes in the UI.
   - Status: implemented for the live MJPEG stream via a checkbox.
   - Evidence: `templates/index.html` adds a "Show YOLO detections" toggle that reloads `/video_feed?boxes=1`.
-  - Notes: this currently affects the live stream display only (not saved clips).
+
+- [ ] **YOLO box inclusion toggle (saved clips)**
+  - Planned: saved clips shouldn’t always include the YOLO boxes.
+  - Status: not implemented.
+  - Notes: live overlay is toggleable, but clip writing currently uses raw frames.
 
 - [~] **Human detection**
   - Planned: detect humans (COCO `person` class) alongside trains.
@@ -40,6 +44,26 @@ This document tracks planned features from `README.md` and how far the repo curr
   - Evidence: `static/css/styles.css` and `templates/base.html`.
   - Notes: background image + richer layout still pending.
 
+- [ ] **Video player (theatre mode / fullscreen)**
+  - Planned: stream should start small, with theatre mode or fullscreen options.
+  - Status: not implemented (live view is currently a simple MJPEG `<img>`).
+  - Evidence: `templates/index.html`.
+
+- [ ] **Docker deploy**
+  - Planned: run the project in a Docker container.
+  - Status: not implemented.
+  - Evidence: no `Dockerfile`/`docker-compose.yml` in repo yet.
+
+- [ ] **Trainer tab (UI stub)**
+  - Planned: third tab for training the YOLO model when it gets things wrong.
+  - Status: not implemented.
+  - Notes: less-ambitious scope first (tab + upload form + placeholder), not a full labeling/training pipeline.
+
+- [ ] **Multi-cam selector**
+  - Planned: expandable list under the live feed to switch between multiple cameras.
+  - Status: not implemented.
+  - Notes: camera source is currently configured via `CAM_SOURCE`, not selectable in the UI.
+
 ## Notes
 
 - `app.py` uses Jinja templates and a working `/video_feed` MJPEG route.
@@ -49,4 +73,8 @@ This document tracks planned features from `README.md` and how far the repo curr
 - Weights path is configurable via `YOLO_WEIGHTS` (defaults to `yolov8n.pt`).
 - Next steps for implementation:
   - Add a "boxes on clips" toggle (whether overlays are burned into saved clips).
+  - Add live player UX (theatre mode + fullscreen).
+  - Add multi-cam source selector under Live.
+  - Add Trainer tab stub (upload + placeholder).
+  - Add Docker packaging (`Dockerfile`, optional `docker-compose.yml`).
   - Improve detection/thresholding and performance (frame skipping, batching, etc.).

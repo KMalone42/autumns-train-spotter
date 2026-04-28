@@ -32,6 +32,22 @@ Feat: Paralax Scrolling:
 >This website should be beautiful just like her :3
 >Paralax scrolling is a way to make beautiful websites.
 
+Feat: Video player:
+>The stream should not be a fixed size, users should still be greeted by a 
+>small stream viewer but have the choice to either go into theatre mode or fullscreen
+
+Feat: Docker Deploy:
+>This project should be able to be launched in a docker container.
+
+Feat: trainer:
+>There should be a third tab for training the YOLO model, if it is getting 
+>something wrong we need to be able to feed it video and train it on data, in 
+>this case we will need to label train video for the model most likely.
+
+Feat: Multi-cam:
+>There should be an expandable list beneath the live feed that allows a user 
+>to swap between other existing web cams.
+
 ## Startup: 
 mkdir autumns-train-spotter
 cd autumns-train-spotter
