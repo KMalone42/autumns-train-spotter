@@ -6,7 +6,7 @@ body {
 
 .hero {
   height: 40vh;
-  background: linear-gradient(120deg, #2c3e50, #4b6584);
+  background-image: url("/static/img/TrainTrench_20260419_093025.jpg");
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -20,6 +20,8 @@ body {
   margin: 0;
   color: white;
   font-size: 3rem;
+  /* text-shadow: 1px 1px 2px white;*/
+  text-shadow: grey 1px 0 10px;
 }
 
 .tabs {
@@ -83,3 +85,4 @@ body {
 .clip form {
   margin: 0;
 }
+
