@@ -43,7 +43,8 @@ This document tracks planned features from `README.md` and how far the repo curr
 ## Notes
 
 - `app.py` uses Jinja templates and a working `/video_feed` MJPEG route.
-- YOLO inference now runs in the `/video_feed` capture loop; toggling boxes only affects visualization.
+- YOLO inference now runs in a shared background pipeline; toggling boxes only affects visualization.
+- The camera is opened once per process (no per-request `VideoCapture`).
 - Camera source is configurable via `CAM_SOURCE` (defaults to `0`).
 - Weights path is configurable via `YOLO_WEIGHTS` (defaults to `yolov8n.pt`).
 - Next steps for implementation:

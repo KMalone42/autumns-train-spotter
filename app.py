@@ -4,7 +4,10 @@ from pathlib import Path
 from shutil import disk_usage
 
 import os
+import threading
 import time
+from dataclasses import dataclass
+from typing import Optional
 
 import cv2
 import numpy as np
@@ -82,70 +85,130 @@ def _draw_detections(frame, detections: list[Detection]) -> None:
         )
 
 
-def generate_frames(*, show_boxes: bool):
-    try:
-        cap = _open_capture()
-    except Exception as exc:
-        # Keep the MJPEG stream alive and show a readable error.
-        while True:
-            img = _error_frame(str(exc))
-            ok, buffer = cv2.imencode(".jpg", img)
-            if ok:
-                frame = buffer.tobytes()
-                yield (
-                    b"--frame\r\n"
-                    b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
-                )
-            time.sleep(1.0)
+@dataclass
+class _PipelineFrame:
+    frame_id: int
+    jpeg_plain: bytes
+    jpeg_boxes: bytes
 
-    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-    if fps <= 0:
-        fps = 20.0
 
-    weights = os.getenv("YOLO_WEIGHTS", "yolov8n.pt")
-    detector = YoloCocoDetector(weights_path=Path(weights))
-    yolo_ok = True
+class VideoPipeline:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
+        self._thread: Optional[threading.Thread] = None
+        self._running = False
 
-    clipper = TrainClipper(config=ClipConfig(output_dir=CLIPS_DIR), detector=detector)
-    configured = False
+        self._latest: Optional[_PipelineFrame] = None
+        self._frame_id = 0
 
-    try:
-        while True:
-            ret, img = cap.read()
-            if not ret:
-                break
+    def ensure_started(self) -> None:
+        with self._lock:
+            if self._running:
+                return
+            self._running = True
+            self._thread = threading.Thread(target=self._run, name="video-pipeline", daemon=True)
+            self._thread.start()
 
-            if not configured:
-                h, w = img.shape[:2]
-                clipper.configure_stream(fps, (w, h))
-                configured = True
+    def get_latest(self, last_frame_id: int) -> _PipelineFrame:
+        self.ensure_started()
+        with self._cond:
+            self._cond.wait_for(lambda: self._latest is not None and self._latest.frame_id != last_frame_id)
+            return self._latest  # type: ignore[return-value]
 
-            detections: list[Detection] = []
-            if yolo_ok:
-                try:
-                    detections = detector.detect(img)
-                except Exception as exc:
-                    app.logger.exception("YOLO detection failed; disabling: %s", exc)
-                    yolo_ok = False
-                    detections = []
-
-            train_present = any(d.class_id == 6 for d in detections)
-            clipper.process_frame(img, time.monotonic(), train_present=train_present)
-
-            if show_boxes:
-                _draw_detections(img, detections)
-
-            ok, buffer = cv2.imencode(".jpg", img)
-            if not ok:
-                continue
-
-            frame = buffer.tobytes()
-            yield (
-                b"--frame\r\n"
-                b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
+    def _publish(self, jpeg_plain: bytes, jpeg_boxes: bytes) -> None:
+        with self._cond:
+            self._frame_id += 1
+            self._latest = _PipelineFrame(
+                frame_id=self._frame_id,
+                jpeg_plain=jpeg_plain,
+                jpeg_boxes=jpeg_boxes,
             )
-    finally:
-        cap.release()
+            self._cond.notify_all()
+
+    def _run(self) -> None:
+        try:
+            cap = _open_capture()
+        except Exception as exc:
+            while True:
+                img = _error_frame(str(exc))
+                ok, buffer = cv2.imencode(".jpg", img)
+                jpeg = buffer.tobytes() if ok else b""
+                self._publish(jpeg_plain=jpeg, jpeg_boxes=jpeg)
+                time.sleep(1.0)
+
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+        if fps <= 0:
+            fps = 20.0
+
+        weights = os.getenv("YOLO_WEIGHTS", "yolov8n.pt")
+        detector = YoloCocoDetector(weights_path=Path(weights))
+        yolo_ok = True
+
+        clipper = TrainClipper(config=ClipConfig(output_dir=CLIPS_DIR), detector=detector)
+        configured = False
+
+        try:
+            while True:
+                ret, img = cap.read()
+                if not ret:
+                    err_img = _error_frame("Camera read failed")
+                    ok, buffer = cv2.imencode(".jpg", err_img)
+                    jpeg = buffer.tobytes() if ok else b""
+                    self._publish(jpeg_plain=jpeg, jpeg_boxes=jpeg)
+                    time.sleep(0.25)
+                    continue
+
+                if not configured:
+                    h, w = img.shape[:2]
+                    clipper.configure_stream(fps, (w, h))
+                    configured = True
+
+                detections: list[Detection] = []
+                if yolo_ok:
+                    try:
+                        detections = detector.detect(img)
+                    except Exception as exc:
+                        app.logger.exception("YOLO detection failed; disabling: %s", exc)
+                        yolo_ok = False
+                        detections = []
+
+                train_present = any(d.class_id == 6 for d in detections)
+                clipper.process_frame(img, time.monotonic(), train_present=train_present)
+
+                # Encode a plain stream once per frame.
+                ok_plain, buffer_plain = cv2.imencode(".jpg", img)
+                jpeg_plain = buffer_plain.tobytes() if ok_plain else b""
+
+                # Encode a boxed stream once per frame.
+                boxed = img.copy()
+                _draw_detections(boxed, detections)
+                ok_boxes, buffer_boxes = cv2.imencode(".jpg", boxed)
+                jpeg_boxes = buffer_boxes.tobytes() if ok_boxes else jpeg_plain
+
+                self._publish(jpeg_plain=jpeg_plain, jpeg_boxes=jpeg_boxes)
+        finally:
+            cap.release()
+
+
+_pipeline = VideoPipeline()
+
+
+def generate_frames(*, show_boxes: bool):
+    last_frame_id = -1
+    while True:
+        latest = _pipeline.get_latest(last_frame_id)
+        last_frame_id = latest.frame_id
+
+        jpeg = latest.jpeg_boxes if show_boxes else latest.jpeg_plain
+        if not jpeg:
+            time.sleep(0.05)
+            continue
+
+        yield (
+            b"--frame\r\n"
+            b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n"
+        )
 
 
 @app.route("/")
