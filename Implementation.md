@@ -6,9 +6,9 @@ This document tracks planned features from `README.md` and how far the repo curr
 
 - [~] **Train clipping (YOLO-triggered pre/post roll)**
   - Planned: detect trains (YOLO) and save clips from ~5s before appearance to ~5s after disappearance.
-  - Status: core buffering/write logic scaffolded, not wired into Flask capture loop.
-  - Evidence: `train_clipper.py` implements `TrainClipper` with pre/post buffering and `.mp4` writing.
-  - Notes: YOLO integration is optional and currently a placeholder (`YoloTrainDetector` requires `ultralytics`).
+  - Status: clip buffering/writing is wired into the live capture loop; trigger quality depends on YOLO.
+  - Evidence: `train_clipper.py` implements `TrainClipper` and `app.py` feeds frames into it during `/video_feed`.
+  - Notes: YOLO should always run for detection; overlay is separately toggleable in the UI.
 
 - [x] **UX: Tabs layout (`Live`, `Saved Clips`)**
   - Planned: a tabbed UI with `Live` and `Saved Clips`.
@@ -23,9 +23,16 @@ This document tracks planned features from `README.md` and how far the repo curr
   - Evidence: `app.py` routes `/clips`, `/clips/<file>`, `/clips/<file>/delete`.
   - Notes: clip creation is still pending (no automatic recording yet).
 
-- [ ] **YOLO box viewer toggle**
-  - Planned: ability to include/exclude YOLO boxes in saved clips.
-  - Status: not implemented.
+- [~] **YOLO visualization toggle (live view)**
+  - Planned: ability to include/exclude YOLO boxes in the UI.
+  - Status: implemented for the live MJPEG stream via a checkbox.
+  - Evidence: `templates/index.html` adds a "Show YOLO detections" toggle that reloads `/video_feed?boxes=1`.
+  - Notes: this currently affects the live stream display only (not saved clips).
+
+- [~] **Human detection**
+  - Planned: detect humans (COCO `person` class) alongside trains.
+  - Status: YOLO runs each frame and can visualize person/train boxes when enabled.
+  - Evidence: `train_clipper.py` `YoloCocoDetector` returns COCO detections; `app.py` draws labels for `person` (0) and `train` (6).
 
 - [~] **Parallax scrolling / visual design**
   - Planned: parallax scrolling for a “beautiful” site.
@@ -35,8 +42,10 @@ This document tracks planned features from `README.md` and how far the repo curr
 
 ## Notes
 
-- `app.py` was reworked to use Jinja templates and a working `/video_feed` MJPEG route.
+- `app.py` uses Jinja templates and a working `/video_feed` MJPEG route.
+- YOLO inference now runs in the `/video_feed` capture loop; toggling boxes only affects visualization.
+- Camera source is configurable via `CAM_SOURCE` (defaults to `0`).
+- Weights path is configurable via `YOLO_WEIGHTS` (defaults to `yolov8n.pt`).
 - Next steps for implementation:
-  - Add actual clip creation (recording + file writing).
-  - Integrate YOLO train detection into the capture loop.
-  - Add the YOLO box overlay toggle.
+  - Add a "boxes on clips" toggle (whether overlays are burned into saved clips).
+  - Improve detection/thresholding and performance (frame skipping, batching, etc.).

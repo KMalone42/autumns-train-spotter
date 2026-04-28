@@ -5,7 +5,30 @@
 
 {% block content %}
   <h2>Live</h2>
+
+  <label class="toggle">
+    <input id="boxes-toggle" type="checkbox" />
+    Show YOLO detections
+  </label>
+
   <div class="live">
-    <img class="live-feed" src="{{ url_for('video_feed') }}" alt="Live camera feed" />
+    <img id="live-feed" class="live-feed" src="{{ url_for('video_feed') }}" alt="Live camera feed" />
   </div>
+
+  <script>
+    const toggle = document.getElementById('boxes-toggle');
+    const img = document.getElementById('live-feed');
+
+    function setFeedUrl() {
+      const url = new URL(img.src, window.location.origin);
+      if (toggle.checked) {
+        url.searchParams.set('boxes', '1');
+      } else {
+        url.searchParams.delete('boxes');
+      }
+      img.src = url.toString();
+    }
+
+    toggle.addEventListener('change', setFeedUrl);
+  </script>
 {% endblock %}

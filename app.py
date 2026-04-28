@@ -3,8 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from shutil import disk_usage
 
+import os
+import time
+
 import cv2
-from flask import Flask, Response, abort, redirect, render_template, send_from_directory, url_for
+import numpy as np
+from flask import Flask, Response, abort, redirect, render_template, request, send_from_directory, url_for
+
+from train_clipper import ClipConfig, Detection, TrainClipper, YoloCocoDetector
 
 app = Flask(__name__)
 
@@ -13,19 +19,121 @@ CLIPS_DIR.mkdir(exist_ok=True)
 
 
 def _open_capture() -> cv2.VideoCapture:
-    cap = cv2.VideoCapture(0)
+    source = os.getenv("CAM_SOURCE", "0")
+    try:
+        cap: cv2.VideoCapture = cv2.VideoCapture(int(source))
+    except ValueError:
+        cap = cv2.VideoCapture(source)
+
     if not cap.isOpened():
-        raise RuntimeError("Could not open camera (index 0)")
+        raise RuntimeError(f"Could not open camera source: {source}")
     return cap
 
 
-def generate_frames():
-    cap = _open_capture()
+def _error_frame(message: str):
+    img = np.zeros((480, 640, 3), dtype=np.uint8)
+    cv2.putText(
+        img,
+        "Camera error",
+        (20, 60),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1.2,
+        (0, 0, 255),
+        3,
+        cv2.LINE_AA,
+    )
+    y = 110
+    for line in message.splitlines():
+        cv2.putText(
+            img,
+            line[:90],
+            (20, y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        y += 30
+    return img
+
+
+COCO_LABELS = {
+    0: "person",
+    6: "train",
+}
+
+
+def _draw_detections(frame, detections: list[Detection]) -> None:
+    for det in detections:
+        x1, y1, x2, y2 = det.xyxy
+        label = COCO_LABELS.get(det.class_id, str(det.class_id))
+        color = (0, 255, 0) if det.class_id == 6 else (255, 128, 0)
+        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(
+            frame,
+            f"{label} {det.confidence:.2f}",
+            (x1, max(0, y1 - 8)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            color,
+            1,
+            cv2.LINE_AA,
+        )
+
+
+def generate_frames(*, show_boxes: bool):
+    try:
+        cap = _open_capture()
+    except Exception as exc:
+        # Keep the MJPEG stream alive and show a readable error.
+        while True:
+            img = _error_frame(str(exc))
+            ok, buffer = cv2.imencode(".jpg", img)
+            if ok:
+                frame = buffer.tobytes()
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
+                )
+            time.sleep(1.0)
+
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+    if fps <= 0:
+        fps = 20.0
+
+    weights = os.getenv("YOLO_WEIGHTS", "yolov8n.pt")
+    detector = YoloCocoDetector(weights_path=Path(weights))
+    yolo_ok = True
+
+    clipper = TrainClipper(config=ClipConfig(output_dir=CLIPS_DIR), detector=detector)
+    configured = False
+
     try:
         while True:
             ret, img = cap.read()
             if not ret:
                 break
+
+            if not configured:
+                h, w = img.shape[:2]
+                clipper.configure_stream(fps, (w, h))
+                configured = True
+
+            detections: list[Detection] = []
+            if yolo_ok:
+                try:
+                    detections = detector.detect(img)
+                except Exception as exc:
+                    app.logger.exception("YOLO detection failed; disabling: %s", exc)
+                    yolo_ok = False
+                    detections = []
+
+            train_present = any(d.class_id == 6 for d in detections)
+            clipper.process_frame(img, time.monotonic(), train_present=train_present)
+
+            if show_boxes:
+                _draw_detections(img, detections)
 
             ok, buffer = cv2.imencode(".jpg", img)
             if not ok:
@@ -47,8 +155,9 @@ def home():
 
 @app.route("/video_feed")
 def video_feed():
+    show_boxes = request.args.get("boxes", "0") == "1"
     return Response(
-        generate_frames(),
+        generate_frames(show_boxes=show_boxes),
         mimetype="multipart/x-mixed-replace; boundary=frame",
     )
 
